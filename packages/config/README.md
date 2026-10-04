@@ -1,0 +1,1 @@
+Backend settings are defined in services/api/karma/config.py. The provisional domain framework is services/api/karma/framework.json. Compose reads a generated local .env. No secrets belong in this package.

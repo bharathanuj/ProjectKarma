@@ -1,0 +1,1 @@
+Browser workflow lives in apps/web/e2e/review.spec.ts so it resolves the frontend's Playwright installation. Run from apps/web with npx playwright test after starting the Compose stack and setting KARMA_PASSWORD.

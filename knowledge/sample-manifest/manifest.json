@@ -1,0 +1,32 @@
+{
+  "documents": [
+    {
+      "filename": "references/example.pdf",
+      "id": "replace-with-stable-source-id",
+      "title": "EXAMPLE ONLY — replace with reviewed source title",
+      "authority": "REQUIRES REVIEW",
+      "jurisdiction": "Maharashtra",
+      "country": "India",
+      "state": "Maharashtra",
+      "local_authority": null,
+      "document_type": "Reference",
+      "subject": "Infrastructure procurement",
+      "project_type": "Road / Highway",
+      "ppp_model": "All PPP models",
+      "effective_from": null,
+      "effective_to": null,
+      "publication_date": null,
+      "version": null,
+      "source_url": null,
+      "official_source": false,
+      "mandatory_advisory_reference": "reference",
+      "applicable_silos": ["C"],
+      "keywords": ["procurement"],
+      "supersedes": null,
+      "superseded_by": null,
+      "status": "PENDING_REVIEW",
+      "notes": "This example is deliberately incomplete and cannot be activated.",
+      "checksum": null
+    }
+  ]
+}

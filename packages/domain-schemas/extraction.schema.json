@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "StructuredField": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "title": "Value",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "quote": {
+          "maxLength": 2000,
+          "minLength": 10,
+          "title": "Quote",
+          "type": "string"
+        },
+        "assertion_type": {
+          "pattern": "^(contractual_obligation|project_identity|contractual_mechanism)$",
+          "title": "Assertion Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "page",
+        "quote",
+        "assertion_type"
+      ],
+      "title": "StructuredField",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "fields": {
+      "items": {
+        "$ref": "#/$defs/StructuredField"
+      },
+      "maxItems": 60,
+      "title": "Fields",
+      "type": "array"
+    }
+  },
+  "required": [
+    "fields"
+  ],
+  "title": "Extraction",
+  "type": "object"
+}

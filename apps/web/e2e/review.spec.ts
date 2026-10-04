@@ -1,0 +1,25 @@
+import { test, expect } from '@playwright/test';
+import path from 'node:path';
+test('login → upload → real events → seven silos → evidence → assessment', async ({ page }) => {
+  test.setTimeout(180000);
+  const password=process.env.KARMA_PASSWORD;
+  test.skip(!password,'Set KARMA_PASSWORD and run the Compose stack first');
+  await page.goto(process.env.KARMA_ORIGIN||'http://localhost:8080');
+  await page.getByLabel('Email',{exact:true}).fill(process.env.KARMA_EMAIL||'admin@karma.local');
+  await page.getByLabel('Password',{exact:true}).fill(password!);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByRole('link',{name:'Analyse new project'}).click();
+  await page.getByLabel('Project name',{exact:true}).fill('SYNTHETIC E2E '+Date.now());
+  await page.locator('input[type=file]').setInputFiles(path.resolve('../../tests/fixtures/synthetic-agreement.pdf'));
+  await page.getByRole('button',{name:'Start analysis'}).click();
+  await expect(page.getByText('Evidence review is ready. All candidate findings require analyst review.')).toBeVisible({timeout:150000});
+  await expect(page.locator('.silo-card')).toHaveCount(7);
+  await page.locator('.finding-row').first().click();
+  await expect(page.getByRole('complementary',{name:'Selected evidence'})).toBeVisible();
+  await expect(page.getByText('What remains unknown')).toBeVisible();
+  await page.getByRole('tab',{name:/Evidence gaps/}).click();
+  await expect(page.getByText('Current readiness evidence',{exact:true})).toBeVisible();
+  await page.getByRole('tab',{name:'Assessment',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Insufficient evidence',exact:true})).toBeVisible();
+  await expect(page.getByText('Low — uncalibrated')).toBeVisible();
+});
