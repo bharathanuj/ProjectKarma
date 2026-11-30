@@ -65,14 +65,14 @@ def health(): return {'status':'ok'}
 @app.get('/ready')
 def ready(db=Depends(db_session)):
     db.execute(text('SELECT 1'))
-    if settings.task_mode=='celery':
+    if settings.task_mode=='celery' or settings.login_rate_limit_enabled:
         import redis
         redis.Redis.from_url(settings.redis_url).ping()
     if settings.storage_mode=='s3': storage.client().head_bucket(Bucket=settings.s3_bucket)
     return {'status':'ready'}
 @app.post('/api/v1/login')
 def login(data:Login,response:Response,db=Depends(db_session)):
-    if settings.task_mode=='celery':
+    if settings.task_mode=='celery' or settings.login_rate_limit_enabled:
         import redis
         r=redis.Redis.from_url(settings.redis_url); key='login:'+hashlib.sha256(data.email.lower().encode()).hexdigest()
         attempts=r.incr(key)

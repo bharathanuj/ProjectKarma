@@ -22,6 +22,16 @@ This source package is not a live deployment. The approved Python/Celery/Postgre
 9. Run the supplied browser E2E workflow and accessibility/responsive inspection.
 10. Validate AI extraction accuracy, applicability filtering and domain decision rules with reviewed documents before stronger feasibility verdicts.
 
+## Free hosted demo
+
+The root `render.yaml` defines a Docker web service and a private Key Value instance on Render's Free plan. The service runs Alembic migrations before opening its HTTP port. It uses the existing inline mode for analysis and Key Value for login throttling.
+
+1. Create a dedicated Supabase Free project for KARMA. Disable the Supabase Data API because KARMA connects directly to PostgreSQL. Create a private Storage bucket named `karma-private`, enable S3 access and generate server-side S3 credentials.
+2. In Render's Blueprint setup, enter `DATABASE_URL` using the Supabase session pooler on port 5432. Keep the copied host and username, use `postgresql+psycopg://`, URL-encode the database password, and append `?sslmode=require` if the URL has no existing query. Enter `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` from Supabase. Set `BOOTSTRAP_EMAIL` and a unique strong `BOOTSTRAP_PASSWORD`. Store these values in Render's environment settings.
+3. After the Render `/ready` endpoint succeeds, set `API_INTERNAL_URL` in Vercel's Production environment to the Render service's HTTPS origin and redeploy the frontend. `PUBLIC_ORIGIN` in Render must match the frontend's public HTTPS origin exactly. Verify sign-in, upload and background analysis using `tests/fixtures/synthetic-agreement.pdf`.
+
+Render can spin down the API while idle and can restart it during processing. Inline analysis runs in that process. Use synthetic documents for the hosted demo until the public-deployment checks above are complete.
+
 ## Optional external adapters
 
 Set LLM_ENABLED=true only after approving the provider, then supply LLM_BASE_URL (HTTPS base ending at the API version, not the chat endpoint), LLM_API_KEY and LLM_MODEL. The adapter appends `/chat/completions`. Some providers may need an adapter adjustment.

@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: project-karma-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infrastructure/docker/api.Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c 'alembic upgrade head && exec uvicorn karma.main:app --host 0.0.0.0 --port "$PORT"'
+    healthCheckPath: /ready
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: BOOTSTRAP_EMAIL
+        sync: false
+      - key: BOOTSTRAP_PASSWORD
+        sync: false
+      - key: PUBLIC_ORIGIN
+        value: https://project-karma-ebon.vercel.app
+      - key: COOKIE_SECURE
+        value: 'true'
+      - key: STORAGE_MODE
+        value: s3
+      - key: S3_BUCKET
+        value: karma-private
+      - key: TASK_MODE
+        value: inline
+      - key: LOGIN_RATE_LIMIT_ENABLED
+        value: 'true'
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: project-karma-login-limits
+          property: connectionString
+
+  - type: keyvalue
+    name: project-karma-login-limits
+    plan: free
+    region: singapore
+    ipAllowList: []

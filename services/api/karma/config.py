@@ -9,11 +9,13 @@ class Settings(BaseSettings):
     s3_access_key: str = 'karma-local'
     s3_secret_key: str = 'local-development-change-me'
     s3_bucket: str = 'karma-private'
+    s3_region: str | None = None
     bootstrap_email: str = 'admin@karma.local'
     bootstrap_password: str = ''
     public_origin: str = 'http://localhost:8080'
     cookie_secure: bool = False
     task_mode: str = 'celery'
+    login_rate_limit_enabled: bool = False
     llm_base_url: str = ''
     llm_api_key: str = ''
     llm_model: str = ''

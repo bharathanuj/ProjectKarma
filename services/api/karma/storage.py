@@ -1,9 +1,24 @@
 from pathlib import Path
 import boto3
+from botocore.config import Config
 from .config import settings
 
 def client():
-    return boto3.client('s3',endpoint_url=settings.s3_endpoint,aws_access_key_id=settings.s3_access_key,aws_secret_access_key=settings.s3_secret_key)
+    config = None
+    if settings.s3_region:
+        config = Config(
+            region_name=settings.s3_region,
+            signature_version='s3v4',
+            s3={'addressing_style': 'path'},
+            request_checksum_calculation='when_required',
+            response_checksum_validation='when_required',
+        )
+    return boto3.client(
+        's3', endpoint_url=settings.s3_endpoint,
+        aws_access_key_id=settings.s3_access_key,
+        aws_secret_access_key=settings.s3_secret_key,
+        config=config,
+    )
 def path(key):
     root=Path(settings.storage_dir).resolve(); p=(root/key).resolve()
     if root not in p.parents: raise ValueError('Invalid object key')
