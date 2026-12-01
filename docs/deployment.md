@@ -39,3 +39,45 @@ Set LLM_ENABLED=true only after approving the provider, then supply LLM_BASE_URL
 For hybrid retrieval, also set EMBEDDINGS_ENABLED=true and EMBEDDING_MODEL, then ingest sources to populate vectors. The adapter appends `/embeddings`. Existing unembedded sources remain available to lexical retrieval; they require re-ingestion in a fresh reviewed version for embeddings in this release.
 
 These adapters are implemented but not live-tested here. Reranker integration remains an interface.
+
+## Local Knowledge Base worker
+
+Deploy the API containing migration `0002` before starting the worker. Set
+`KNOWLEDGE_LOCAL_WORKER=true` on the API once the local worker is ready.
+Without it, the existing embedded-text ingestion remains available.
+
+On a trusted computer, install Python 3.12, Poppler (`pdftoppm`), Tesseract
+and your language packs. Start with English, Hindi and Marathi. Verify them
+with `tesseract --list-langs` and set `KNOWLEDGE_OCR_LANGUAGES=eng+hin+mar`
+in the worker environment. For automatic recognition add other installed
+language packs as needed. A language override resolves shared scripts such
+as Hindi and Marathi. Auto defaults Devanagari to Hindi. Low-quality scans
+and mixed scripts should be spot-checked against the original pages.
+
+Create a local virtual environment and install both requirements files.
+Use the appropriate PyTorch CPU installation for your OS. Accept the
+[IndicTrans2 model conditions](https://huggingface.co/ai4bharat/indictrans2-indic-en-dist-200M)
+and authenticate with Hugging Face on that computer. The worker pins the
+model revision. To override it, set `KARMA_INDIC_MODEL_REVISION` to an exact
+commit SHA after reviewing its code. The first non-English passage
+triggers the model download. Document text is translated locally.
+
+```sh
+python -m pip install -r services/api/requirements.txt -r services/api/knowledge-worker-requirements.txt
+# From services/api, after configuring the environment:
+python -m karma.knowledge_worker
+```
+
+Configure the worker with KARMA's own PostgreSQL session-pooler URL and
+private object storage settings. Use local environment variables or a
+protected environment file and leave AI/embedding providers disabled
+when running fully local processing. Keep these credentials on the worker
+machine. To avoid daily setup, configure your OS to run the command at
+sign-in and restart it after failures.
+
+Jobs stay in PostgreSQL while the worker is offline. A single worker
+claims jobs, checkpoints every finished page, and resumes interrupted
+jobs. Re-upload a failed source to retry after fixing its OCR or
+translation setup. Identical completed sources are skipped. In KARMA,
+upload one PDF or a ZIP, verify the source pages and English text, and
+then activate the source after completing its metadata.

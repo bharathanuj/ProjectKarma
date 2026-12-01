@@ -10,11 +10,17 @@ class Parser(Protocol):
 class OCR(Protocol):
     def read_page(self,path:Path,number:int,work:Path)->str:...
 class TesseractOCR:
+    def __init__(self, languages='eng'):
+        self.languages = languages
     def read_page(self,path,number,work):
         prefix=work/f'page-{number}'
-        subprocess.run(['pdftoppm','-f',str(number),'-l',str(number),'-scale-to','2000','-singlefile','-png',str(path),str(prefix)],check=True,capture_output=True,timeout=90)
-        result=subprocess.run(['tesseract',str(prefix)+'.png','stdout','--psm','3'],check=True,capture_output=True,timeout=90)
-        return result.stdout.decode('utf-8',errors='replace')
+        image = prefix.with_suffix('.png')
+        try:
+            subprocess.run(['pdftoppm','-f',str(number),'-l',str(number),'-scale-to','2000','-singlefile','-png',str(path),str(prefix)],check=True,capture_output=True,timeout=90)
+            result=subprocess.run(['tesseract',str(image),'stdout','-l',self.languages,'--psm','3'],check=True,capture_output=True,timeout=90)
+            return result.stdout.decode('utf-8',errors='replace')
+        finally:
+            image.unlink(missing_ok=True)
 class DocumentParser:
     def __init__(self,ocr=None):self.ocr=ocr or TesseractOCR()
     def parse(self,data,filename):

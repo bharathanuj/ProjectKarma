@@ -91,3 +91,41 @@ def test_report_escapes_source():
     out=html_report(result)
     assert '<script>' not in out
     assert '&lt;script&gt;' in out
+
+
+def test_knowledge_scanned_pdf_local_worker(signed, monkeypatch):
+    import io
+    from pypdf import PdfWriter
+    from karma.config import settings
+    from karma.knowledge import ingest_job
+    from karma.parser import TesseractOCR
+
+    scan = io.BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=300, height=300)
+    writer.write(scan)
+
+    def read_page(ocr, source, number, work):
+        assert ocr.languages == 'eng+mar'
+        return 'महाराष्ट्र शासन'
+
+    class Translator:
+        def translate(self, text, language):
+            assert (text, language) == ('महाराष्ट्र शासन', 'mar')
+            return 'Government of Maharashtra'
+
+    monkeypatch.setattr(settings, 'knowledge_local_worker', True)
+    monkeypatch.setattr(TesseractOCR, 'read_page', read_page)
+    upload = signed.post('/api/v1/knowledge/upload', data={'language':'mar'},
+                         files={'file':('scan.pdf', scan.getvalue(), 'application/pdf')})
+    assert upload.status_code == 202
+    job = upload.json()
+    assert job['status'] == 'QUEUED'
+    ingest_job(job['id'], Translator())
+    assert signed.get('/api/v1/knowledge/jobs/' + job['id']).json()['status'] == 'COMPLETED'
+    document = signed.get('/api/v1/knowledge/documents').json()[0]
+    base = '/api/v1/knowledge/documents/' + document['id']
+    page = signed.get(base + '/pages').json()['page']
+    assert page['method'] == 'ocr_tesseract'
+    assert page['original_text'] == 'महाराष्ट्र शासन'
+    assert signed.get(base + '/text').text == 'Page 1\nGovernment of Maharashtra'

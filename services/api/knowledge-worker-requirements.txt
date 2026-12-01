@@ -1,0 +1,5 @@
+# Local worker only. Keep these out of the Render image.
+IndicTransToolkit==1.1.1
+torch==2.8.0
+transformers==4.55.4
+sentencepiece==0.2.1

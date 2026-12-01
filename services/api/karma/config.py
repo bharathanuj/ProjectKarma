@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     public_origin: str = 'http://localhost:8080'
     cookie_secure: bool = False
     task_mode: str = 'celery'
+    knowledge_local_worker: bool = False
+    knowledge_ocr_languages: str = 'eng+hin+mar'
     login_rate_limit_enabled: bool = False
     llm_base_url: str = ''
     llm_api_key: str = ''

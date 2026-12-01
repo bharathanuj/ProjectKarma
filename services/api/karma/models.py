@@ -145,6 +145,15 @@ class KnowledgeChunk(Identified, Base):
     document_id: Mapped[str] = mapped_column(ForeignKey('knowledge_documents.id'),index=True)
     page: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
+class KnowledgePage(Base):
+    __tablename__ = 'knowledge_pages'
+    document_id: Mapped[str] = mapped_column(ForeignKey('knowledge_documents.id'), primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    original_text: Mapped[str] = mapped_column(Text)
+    english_text: Mapped[str] = mapped_column(Text)
+    method: Mapped[str] = mapped_column(String(30))
+    languages: Mapped[str] = mapped_column(Text)
+
 class KnowledgeJob(Identified, Base):
     __tablename__='knowledge_jobs'
     org_id: Mapped[str] = mapped_column(ForeignKey('organizations.id'),index=True)

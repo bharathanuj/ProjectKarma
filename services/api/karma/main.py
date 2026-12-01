@@ -1,8 +1,8 @@
 import asyncio,hashlib,io,json,logging,secrets,time
 from contextlib import asynccontextmanager
 from datetime import datetime,timezone
-from pathlib import PurePath
-from fastapi import FastAPI,Depends,HTTPException,UploadFile,Request,Response
+from pathlib import PurePath, PurePosixPath
+from fastapi import FastAPI,Depends,Form,HTTPException,UploadFile,Request,Response
 from fastapi.responses import StreamingResponse
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel,Field
@@ -177,23 +177,72 @@ def export(rid:str,user=Depends(authenticate),db=Depends(db_session)):
 @app.get('/api/v1/knowledge/documents')
 def knowledge_documents(user=Depends(authenticate),db=Depends(db_session)):
     return db.scalars(select(KnowledgeDocument).where(KnowledgeDocument.org_id==user.org_id).order_by(KnowledgeDocument.title)).all()
-@app.post('/api/v1/knowledge/upload',status_code=202)
-async def knowledge_upload(file:UploadFile,user=Depends(admin),db=Depends(db_session)):
+@app.post('/api/v1/knowledge/upload', status_code=202)
+async def knowledge_upload(file: UploadFile, language: str = Form('auto'), user=Depends(admin), db=Depends(db_session)):
     import zipfile
-    data=await read_upload(file,150*1024*1024)
+    from .knowledge_processing import LANGUAGES
+
+    if language not in {'auto', *LANGUAGES}:
+        raise HTTPException(422, 'Choose a supported source language.')
+    filename = PurePosixPath((file.filename or '').replace(chr(92), '/')).name
+    is_pdf = filename.lower().endswith('.pdf')
+    data = await read_upload(file, (50 if is_pdf else 150) * 1024 * 1024)
     try:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:safe_members(z)
-    except (DocumentError,zipfile.BadZipFile) as e:raise HTTPException(422,str(e))
-    key=f'{user.org_id}/knowledge-packs/{uid()}';storage.put(key,data)
-    job=KnowledgeJob(org_id=user.org_id,key=key);db.add(job);db.flush();audit(db,user,'knowledge_pack_uploaded',job.id);db.commit()
-    try:enqueue(knowledge,job.id)
-    except Exception:job.status='FAILED';job.summary={'error':'Processing queue unavailable'};db.commit();raise HTTPException(503,'Processing queue unavailable')
+        if is_pdf:
+            validate(data, filename)
+            archive = io.BytesIO()
+            with zipfile.ZipFile(archive, 'w') as z:
+                z.writestr(filename, data)
+            data = archive.getvalue()
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            safe_members(z)
+    except (DocumentError, zipfile.BadZipFile) as error:
+        raise HTTPException(422, str(error)) from error
+    key = f'{user.org_id}/knowledge-packs/{uid()}'
+    storage.put(key, data)
+    use_worker = settings.knowledge_local_worker
+    job = KnowledgeJob(org_id=user.org_id, key=key, summary={'local_worker':use_worker, 'language':language})
+    db.add(job)
+    db.flush()
+    audit(db, user, 'knowledge_pack_uploaded', job.id)
+    db.commit()
+    if not use_worker:
+        try:
+            enqueue(knowledge, job.id)
+        except Exception as error:
+            job.status = 'FAILED'
+            job.summary = {'error':'Processing queue unavailable'}
+            db.commit()
+            raise HTTPException(503, 'Processing queue unavailable') from error
     return job
+
 @app.get('/api/v1/knowledge/jobs/{jid}')
 def knowledge_job(jid:str,user=Depends(admin),db=Depends(db_session)):
     j=db.get(KnowledgeJob,jid)
     if not j or j.org_id!=user.org_id:raise HTTPException(404,'Job not found')
     return j
+@app.get('/api/v1/knowledge/documents/{kid}/pages')
+def knowledge_pages(kid: str, page: int = 1, user=Depends(authenticate), db=Depends(db_session)):
+    document = db.get(KnowledgeDocument, kid)
+    if not document or document.org_id != user.org_id:
+        raise HTTPException(404, 'Knowledge document not found')
+    from sqlalchemy import func
+    last_page = db.scalar(select(func.max(KnowledgePage.number)).where(KnowledgePage.document_id == kid)) or 0
+    return {'page':db.get(KnowledgePage, (kid, page)), 'last_page':last_page}
+
+
+@app.get('/api/v1/knowledge/documents/{kid}/text')
+def knowledge_text(kid: str, user=Depends(authenticate), db=Depends(db_session)):
+    document = db.get(KnowledgeDocument, kid)
+    if not document or document.org_id != user.org_id:
+        raise HTTPException(404, 'Knowledge document not found')
+    pages = db.scalars(select(KnowledgePage).where(KnowledgePage.document_id == kid).order_by(KnowledgePage.number)).all()
+    if not pages:
+        raise HTTPException(404, 'No extracted pages are available.')
+    output = '\n\n'.join(f'Page {page.number}\n{page.english_text}' for page in pages)
+    return Response(output, media_type='text/plain', headers={'Content-Disposition':'attachment; filename="karma-knowledge.txt"'})
+
+
 @app.patch('/api/v1/knowledge/documents/{kid}')
 def knowledge_edit(kid:str,data:dict,user=Depends(admin),db=Depends(db_session)):
     from .knowledge import metadata_issues
